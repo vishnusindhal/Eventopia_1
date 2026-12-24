@@ -3,7 +3,7 @@
  */
 module.exports = {
   // Event Keys
-  eventDetails: (id) => `events:id:${id}`,
+  eventDetails: (id) => `events:id:public-v2:${id}`,
   registrationCount: (id) => `events:registrations:${id}`,
   eventList: (queryString = '') => `events:list:${queryString}`,
   eventSearch: (query = '') => `events:search:${query.toLowerCase().trim()}`,
