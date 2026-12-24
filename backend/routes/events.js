@@ -3,12 +3,13 @@ const router = express.Router();
 const { body } = require('express-validator');
 const eventController = require('../controllers/eventController');
 const exportController = require('../controllers/exportController');
-const { protect, authorize } = require('../middleware/auth');
+const { protect, optionalProtect, authorize } = require('../middleware/auth');
 const cacheMiddleware = require('../middleware/cacheMiddleware');
 const rateLimiter = require('../middleware/rateLimiter');
 
 // Rate limiter for submit event: max 5 requests per 1 minute
 const submitEventLimiter = rateLimiter({ windowMs: 60000, max: 5 });
+const eventDetailCache = cacheMiddleware();
 
 // @route   GET /api/events
 // @desc    Get all events (with filters)
@@ -18,7 +19,12 @@ router.get('/', cacheMiddleware(), eventController.getEvents);
 // @route   GET /api/events/:id
 // @desc    Get single event by ID
 // @access  Public
-router.get('/:id', cacheMiddleware(), eventController.getEvent);
+router.get('/:id', optionalProtect, (req, res, next) => {
+  if (req.user) {
+    return eventController.getEvent(req, res, next);
+  }
+  return eventDetailCache(req, res, next);
+});
 
 // @route   GET /api/events/college/:collegeName
 // @desc    Get events by college name

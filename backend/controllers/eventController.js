@@ -76,19 +76,31 @@ exports.getEvents = async (req, res) => {
 exports.getEvent = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id)
-      .populate('createdBy', 'name email college')
-      .populate('registeredUsers', 'name email');
+      .populate('createdBy', 'name email college');
 
     if (!event) {
       return res.status(404).json({ success: false, message: 'Event not found' });
     }
 
+    const canViewParticipants = req.user && (
+      req.user.role === 'admin' ||
+      (event.createdBy && event.createdBy._id.toString() === req.user._id.toString())
+    );
+    if (canViewParticipants) {
+      await event.populate('registeredUsers', 'name email');
+    }
+
     // Increment view count
     await Event.findByIdAndUpdate(req.params.id, { $inc: { views: 1 } });
 
+    const eventData = event.toObject();
+    if (!canViewParticipants) {
+      delete eventData.registeredUsers;
+    }
+
     res.status(200).json({
       success: true,
-      event
+      event: eventData
     });
   } catch (error) {
     console.error(error);

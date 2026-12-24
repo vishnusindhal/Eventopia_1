@@ -149,6 +149,9 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/eventopia
             seedProc.on('close', (code) => {
                 console.log(`[Auto-Seed] Seed process finished with exit code ${code}`);
             });
+        } else if (process.env.SEED_DEMO_EVENTS !== 'false') {
+            const { seedDemoEvents } = require('./seedDemoEvents');
+            await seedDemoEvents();
         } else if (count === 0) {
             console.warn('[Auto-Seed] Users exist but no events were found; skipping destructive seed.');
         }

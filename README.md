@@ -193,41 +193,52 @@ docker compose down
 docker compose down -v
 ```
 
-## Automatic EC2 Deployment
+## Production Deployment (Vercel + Render)
 
-The workflow at `.github/workflows/deploy-ec2.yml` deploys automatically after every push to `main`. It uploads the source archive over SSH, preserves the existing EC2 `.env`, rebuilds the Docker images, and runs `docker compose up -d`. It does not run `seed.js`, so production database data is preserved.
+The frontend is deployed to Vercel and the Express API to Render. The `frontend/vercel.json` file configures client-side route fallbacks, and the root `render.yaml` defines the Render web service. Both platforms can deploy automatically from the connected GitHub repository.
 
-### One-time EC2 setup
+### 1. Prepare MongoDB Atlas
 
-1. Run `deploy.ps1` once, or manually install Docker and create `~/eventopia` on the EC2 instance.
-2. Ensure `~/eventopia/.env` exists on EC2 with production values. Do not commit this file.
-3. Confirm the EC2 user can run Docker with `sudo docker compose`.
-4. Add these GitHub repository secrets under **Settings → Secrets and variables → Actions**:
+Create or select an Atlas cluster, create a database user with access to the `eventopia` database, and copy the application connection string. Configure Atlas network access to permit connections from Render; Render's outbound IPs may not be fixed on the free plan, so restrict access as much as your Atlas plan and deployment allow. Do not commit the connection string.
 
-| Secret | Value |
-|---|---|
-| `EC2_HOST` | EC2 public IP address or DNS name |
-| `EC2_USER` | SSH user, usually `ubuntu` |
-| `EC2_SSH_KEY` | Complete contents of the EC2 private key file |
+### 2. Create the Vercel project
 
-After that, push to `main`:
+1. Import the same GitHub repository into Vercel and set **Root Directory** to `frontend`.
+2. Use the Vite defaults: build command `npm run build`, output directory `dist`, and install command `npm install` (or `npm ci`).
+3. Deploy once to reserve the production domain. The API will not work until the backend is configured.
 
-```powershell
-git add .
-git commit -m "Describe the change"
-git push origin main
-```
+### 3. Deploy the API to Render
 
-Monitor deployment from GitHub: **Actions → Deploy Eventopia to EC2**. For a manual deployment without a commit, use **Run workflow** on the same workflow page.
+1. In Render, create a Blueprint from this repository and select `render.yaml`.
+2. Supply `MONGODB_URI` when prompted. `CLIENT_URL` is preconfigured as `https://eventopia-1.vercel.app`; change it if you use a different production domain.
+3. Render generates `JWT_SECRET`; keep it private. Copy the new Render service URL.
+4. Verify `https://<render-service>.onrender.com/health` returns status `OK`.
 
-### Troubleshooting
+`render.yaml` starts with Redis and Kafka disabled. Redis is an optional cache and the API falls back to MongoDB. Kafka handles asynchronous email and notification consumers; to retain those features, provision a Kafka-compatible hosted broker and set `KAFKA_ENABLED=true`, `KAFKA_BROKERS`, and the provider's connection settings in Render. For TLS/SASL brokers use `KAFKA_SSL=true` and configure all of `KAFKA_SASL_MECHANISM`, `KAFKA_SASL_USERNAME`, and `KAFKA_SASL_PASSWORD`. Keep credentials in Render's environment settings, never in Git. Configure `EMAIL_USER` and `EMAIL_PASSWORD` there as well if email alerts are required.
+
+The backend safely adds six clearly labeled demo events at startup without deleting or changing existing records. It adds approved listings for public event pages and pending listings for the admin dashboard, skips titles it already inserted, and requires an existing user to own them. Set `SEED_DEMO_EVENTS=false` in Render to disable this behavior. The same safe, repeatable operation is available from the backend directory with `npm run seed:demo`.
+
+### 4. Connect and redeploy the frontend
+
+Add `VITE_API_URL=https://<render-service>.onrender.com/api` to the Vercel Production environment and redeploy. The Vercel production domain must also be included in Render's `CLIENT_URL`.
+
+Vite embeds `VITE_API_URL` at build time, so redeploy Vercel whenever that value changes. For local development, the frontend defaults to `http://localhost:5000/api`.
+
+### Migration notes
+
+- User and event data must be migrated or retained in MongoDB Atlas; Render does not automatically copy data from an old MongoDB instance.
+- The previous EC2 workflow and helper scripts are archived and no longer run.
+- Free Render web services may sleep when idle, causing cold starts. Use a paid instance if continuous availability is required.
+- Do not upload or commit `eventopia-key.pem`, `.env` files, or deployment archives. Remove old AWS keys from local storage when no longer needed and rotate them if they were ever exposed.
+
+### Local Docker troubleshooting
 
 | Issue | Fix |
 |---|---|
-| `502 Bad Gateway` | Backend container may not be ready yet. Check: `docker compose logs backend` |
-| Frontend shows blank page | Rebuild frontend: `docker compose build frontend` |
-| API returns CORS errors | Verify `CLIENT_URL` in `.env` matches the origin (default: `http://localhost`) |
-| Port 80 already in use | Stop any local web servers, or change the nginx port mapping in `docker-compose.yml` |
+| `502 Bad Gateway` | Check the backend with `docker compose logs backend`. |
+| Frontend shows blank page | Rebuild with `docker compose build frontend`. |
+| API returns CORS errors | Verify `CLIENT_URL` includes the browser origin. |
+| Port 80 already in use | Stop the conflicting local server or change the Nginx port mapping. |
 
 ---
 
