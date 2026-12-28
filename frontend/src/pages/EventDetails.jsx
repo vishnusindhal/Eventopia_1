@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { getEventById, registerForEvent, downloadParticipantPDF, downloadParticipantCSV } from '../services/eventService';
 import { isAuthenticated } from '../services/authService';
+import { getDemoEventById } from '../config/demoEvents';
 import { useAuth } from '../contexts/AuthContext';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
@@ -46,7 +47,7 @@ const EventDetails = () => {
       setEvent(response.event);
     } catch (error) {
       console.error('Error fetching event details:', error);
-      setEvent(null);
+      setEvent(getDemoEventById(id) || null);
     } finally {
       setLoading(false);
     }
@@ -55,6 +56,11 @@ const EventDetails = () => {
   const handleRegister = async () => {
     if (!isAuthenticated()) {
       navigate('/login');
+      return;
+    }
+
+    if (event.isDemo) {
+      alert('This sample event is for preview only and is not accepting registrations.');
       return;
     }
 
@@ -118,6 +124,11 @@ const EventDetails = () => {
 
   return (
     <div className="animate-in fade-in duration-300 -mx-4 sm:-mx-6 lg:-mx-8">
+      {event.isDemo && (
+        <div className="mx-4 sm:mx-6 lg:mx-8 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          Demo event for preview only. This is not an official event announcement and registration is unavailable.
+        </div>
+      )}
       
       {/* Hero Banner */}
       <div className="relative w-full h-[320px] md:h-[420px] overflow-hidden">

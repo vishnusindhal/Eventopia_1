@@ -1,15 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button } from '../components/ui/Button';
+import EventCard from '../components/EventCard';
 import { Card } from '../components/ui/Card';
 import { useAuth } from '../contexts/AuthContext';
+import { demoEvents } from '../config/demoEvents';
+import { getAllEvents } from '../services/eventService';
 import { getSubscriptions, updateSubscriptions } from '../services/subscriptionService';
 
 const Home = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [subscribedColleges, setSubscribedColleges] = useState([]);
+  const [featuredEvents, setFeaturedEvents] = useState(demoEvents);
+  const [showingDemoEvents, setShowingDemoEvents] = useState(true);
   const navigate = useNavigate();
   const { user } = useAuth();
+
+  useEffect(() => {
+    let isMounted = true;
+    getAllEvents()
+      .then(response => {
+        if (!isMounted) return;
+        const events = (response.events || []).filter(event => event.status === 'approved');
+        setFeaturedEvents(events.length > 0 ? events.slice(0, 4) : demoEvents);
+        setShowingDemoEvents(events.length === 0);
+      })
+      .catch(error => {
+        console.error('Could not load homepage events; showing sample events:', error);
+        if (isMounted) {
+          setFeaturedEvents(demoEvents);
+          setShowingDemoEvents(true);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -219,6 +245,29 @@ const Home = () => {
                 <p className="text-sm font-medium text-indigo-300">{stat.label}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Featured Events */}
+      <section className="py-16 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-slate-100">Upcoming Events</h2>
+              <p className="text-slate-500 mt-1">Discover events happening across India's leading colleges</p>
+            </div>
+            <Link to="/events" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+              Browse all events →
+            </Link>
+          </div>
+          {showingDemoEvents && (
+            <p className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              Showing sample demo events while live event data is unavailable. Demo events are for preview only and cannot be registered for.
+            </p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+            {featuredEvents.map(event => <EventCard key={event._id} event={event} />)}
           </div>
         </div>
       </section>

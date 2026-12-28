@@ -35,6 +35,7 @@ const EventCard = ({ event }) => {
         <div className="absolute top-3 left-3 flex gap-2">
           <Badge variant="primary">{event.type}</Badge>
           <Badge variant={mode === 'Online' ? 'success' : 'warning'}>{mode}</Badge>
+          {event.isDemo && <Badge variant="warning">Demo</Badge>}
         </div>
         <div className="absolute top-3 right-3">
           <button className="p-2 rounded-full bg-white/90 dark:bg-slate-900/80 text-slate-500 hover:text-indigo-600 backdrop-blur-sm transition-colors shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Bookmark Event">
@@ -104,7 +105,7 @@ const EventCard = ({ event }) => {
             }`}
             disabled={!isRegistrationOpen || isFull}
           >
-            {!isRegistrationOpen ? 'Registration Closed' : isFull ? 'Event Full' : 'Register Now'}
+            {event.isDemo ? 'View Demo' : !isRegistrationOpen ? 'Registration Closed' : isFull ? 'Event Full' : 'Register Now'}
           </button>
         </Link>
       </div>

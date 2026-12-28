@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import EventCard from '../components/EventCard';
+import { demoEvents } from '../config/demoEvents';
 import { getAllEvents } from '../services/eventService';
 
 const Events = () => {
@@ -34,14 +35,22 @@ const Events = () => {
       if (filters.search) filterParams.search = filters.search;
 
       const response = await getAllEvents(filterParams);
-      setEvents(response.events || []);
+      const availableEvents = response.events || [];
+      setEvents(availableEvents.length > 0 ? availableEvents : filterDemoEvents());
     } catch (error) {
-      console.error('Error fetching events:', error);
-      setEvents([]);
+      console.error('Could not load live events; showing sample events:', error);
+      setEvents(filterDemoEvents());
     } finally {
       setLoading(false);
     }
   };
+
+  const filterDemoEvents = () => demoEvents.filter(event => {
+    const matchesType = filters.type === 'all' || event.type === filters.type;
+    const search = filters.search.trim().toLowerCase();
+    const matchesSearch = !search || `${event.title} ${event.description} ${event.college} ${event.type}`.toLowerCase().includes(search);
+    return matchesType && matchesSearch;
+  });
 
   const handleFilterChange = (filterType, value) => {
     setFilters(prev => ({
