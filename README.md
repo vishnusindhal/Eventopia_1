@@ -222,7 +222,7 @@ The backend safely adds six clearly labeled demo events at startup without delet
 
 Add `VITE_API_URL=https://<render-service>.onrender.com/api` to the Vercel Production environment and redeploy. The Vercel production domain must also be included in Render's `CLIENT_URL`.
 
-Vite embeds `VITE_API_URL` at build time, so redeploy Vercel whenever that value changes. For local development, the frontend defaults to `http://localhost:5000/api`.
+Vite embeds `VITE_API_URL` at build time, so redeploy Vercel whenever that value changes. Production API URLs must use HTTPS; if the Vercel variable is missing or still points to an insecure HTTP URL, the frontend uses `https://eventopia-1-5.onrender.com/api`. For local development, it defaults to `http://localhost:5000/api`.
 
 ### Migration notes
 
